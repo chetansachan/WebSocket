@@ -36,6 +36,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if err := database.Bootstrap(ctx, cfg.DatabaseURL); err != nil {
+		logger.Error("bootstrap database", "error", err)
+		os.Exit(1)
+	}
+
 	db, err := database.Connect(ctx, cfg.DatabaseURL)
 	if err != nil {
 		logger.Error("connect database", "error", err)
