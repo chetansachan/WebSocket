@@ -17,7 +17,7 @@ func Load() (Config, error) {
 	cfg := Config{
 		Addr:        getEnv("APP_ADDR", ":8080"),
 		BaseURL:     strings.TrimRight(getEnv("APP_BASE_URL", "http://localhost:8080"), "/"),
-		DatabaseURL: os.Getenv("DATABASE_URL"),
+		DatabaseURL: normalizeDSN(os.Getenv("DATABASE_URL")),
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -29,6 +29,17 @@ func Load() (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// normalizeDSN rewrites the libpq/node-postgres TLS aliases that pgx rejects.
+// Hosting providers hand out `sslmode=no-verify`, which means "encrypt but do
+// not verify the certificate"; pgx spells that `require`.
+func normalizeDSN(raw string) string {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return value
+	}
+	return strings.ReplaceAll(value, "sslmode=no-verify", "sslmode=require")
 }
 
 func getEnv(key string, fallback string) string {
