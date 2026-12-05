@@ -142,7 +142,9 @@ func (s *RoomService) WebSocketURL(roomID uuid.UUID, userName string) string {
 		u.Scheme = "ws"
 	}
 
-	u.Path = fmt.Sprintf("/ws/rooms/%s", roomID.String())
+	// Keep any path prefix the service is mounted behind (the hub serves this
+	// app at /p/websocket-chat) instead of replacing it with a root-relative path.
+	u.Path = basePathOf(u) + fmt.Sprintf("/ws/rooms/%s", roomID.String())
 	q := u.Query()
 	q.Set("user_name", userName)
 	u.RawQuery = q.Encode()
@@ -151,12 +153,22 @@ func (s *RoomService) WebSocketURL(roomID uuid.UUID, userName string) string {
 
 func (s *RoomService) ChatURL(roomID uuid.UUID, userName string) string {
 	u, _ := url.Parse(s.baseURL)
-	u.Path = "/chat"
+	u.Path = basePathOf(u) + "/chat"
 	q := u.Query()
 	q.Set("room_id", roomID.String())
 	q.Set("user_name", userName)
 	u.RawQuery = q.Encode()
 	return u.String()
+}
+
+// basePathOf returns the prefix the service is mounted under, so links keep
+// working when it is served from a sub-path rather than the host root.
+func basePathOf(u *url.URL) string {
+	prefix := strings.TrimSuffix(u.Path, "/")
+	if prefix == "" {
+		return ""
+	}
+	return prefix
 }
 
 func NormalizeUserName(value string) (string, error) {
